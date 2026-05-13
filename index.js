@@ -13,7 +13,7 @@ const client = new Client({
 
 const TOKEN = process.env.TOKEN;
 const GUILD_ID = '1280556034783576248';
-const SAHIB_ID = '1280194715861647474'; // Senin Discord kullanıcı ID'n
+const SAHIB_ID = '1280194715861647474';
 
 // ── İZİN DOSYASI ─────────────────────────────────────────────────
 const IZIN_DOSYASI = './izinler.json';
@@ -105,6 +105,20 @@ const commands = [
     .setName('temizle')
     .setDescription('Belirtilen sayıda mesajı siler')
     .addIntegerOption(o => o.setName('sayi').setDescription('Silinecek mesaj sayısı (max 100)').setRequired(true)),
+
+  // ── /rol ────────────────────────────────────────────────────────
+  new SlashCommandBuilder()
+    .setName('rol')
+    .setDescription('Kullanıcıya rol verir')
+    .addUserOption(o => o.setName('kisi').setDescription('Rol verilecek kişi').setRequired(true))
+    .addRoleOption(o => o.setName('rol').setDescription('Verilecek rol').setRequired(true)),
+
+  // ── /rolal ──────────────────────────────────────────────────────
+  new SlashCommandBuilder()
+    .setName('rolal')
+    .setDescription('Kullanıcıdan rol alır')
+    .addUserOption(o => o.setName('kisi').setDescription('Rolü alınacak kişi').setRequired(true))
+    .addRoleOption(o => o.setName('rol').setDescription('Alınacak rol').setRequired(true)),
 
 ].map(cmd => cmd.toJSON());
 
@@ -293,6 +307,86 @@ client.on('interactionCreate', async interaction => {
     await interaction.channel.bulkDelete(sayi, true);
     const msg = await interaction.reply({ content: `🗑️ **${sayi}** mesaj silindi.` });
     setTimeout(() => msg.delete().catch(() => {}), 3000);
+  }
+
+  // ── /rol ─────────────────────────────────────────────────────────
+  if (commandName === 'rol') {
+    const hedefMember = interaction.options.getMember('kisi');
+    const hedefRol = interaction.options.getRole('rol');
+
+    if (!hedefMember) {
+      return interaction.reply({ content: '❌ Kullanıcı bulunamadı.', ephemeral: true });
+    }
+    if (!hedefRol) {
+      return interaction.reply({ content: '❌ Rol bulunamadı.', ephemeral: true });
+    }
+
+    // Botun bu rolü yönetip yönetemeyeceğini kontrol et
+    const botMember = interaction.guild.members.me;
+    if (hedefRol.position >= botMember.roles.highest.position) {
+      return interaction.reply({ content: '❌ Bu rolü veremem, rolüm bu rolden düşük veya eşit!', ephemeral: true });
+    }
+
+    // Kullanıcı zaten bu role sahip mi?
+    if (hedefMember.roles.cache.has(hedefRol.id)) {
+      return interaction.reply({ content: `❌ **${hedefMember.user.tag}** zaten <@&${hedefRol.id}> rolüne sahip!`, ephemeral: true });
+    }
+
+    try {
+      await hedefMember.roles.add(hedefRol);
+      const embed = new EmbedBuilder()
+        .setTitle('✅ Rol Verildi')
+        .addFields(
+          { name: '👤 Kullanıcı', value: `<@${hedefMember.id}>`, inline: true },
+          { name: '🎭 Rol', value: `<@&${hedefRol.id}>`, inline: true },
+          { name: '👮 İşlemi Yapan', value: `<@${user.id}>`, inline: true },
+        )
+        .setColor(0x57F287)
+        .setTimestamp();
+      return interaction.reply({ embeds: [embed] });
+    } catch (err) {
+      return interaction.reply({ content: '❌ Rol verilirken bir hata oluştu.', ephemeral: true });
+    }
+  }
+
+  // ── /rolal ───────────────────────────────────────────────────────
+  if (commandName === 'rolal') {
+    const hedefMember = interaction.options.getMember('kisi');
+    const hedefRol = interaction.options.getRole('rol');
+
+    if (!hedefMember) {
+      return interaction.reply({ content: '❌ Kullanıcı bulunamadı.', ephemeral: true });
+    }
+    if (!hedefRol) {
+      return interaction.reply({ content: '❌ Rol bulunamadı.', ephemeral: true });
+    }
+
+    // Botun bu rolü yönetip yönetemeyeceğini kontrol et
+    const botMember = interaction.guild.members.me;
+    if (hedefRol.position >= botMember.roles.highest.position) {
+      return interaction.reply({ content: '❌ Bu rolü alamam, rolüm bu rolden düşük veya eşit!', ephemeral: true });
+    }
+
+    // Kullanıcı bu role sahip mi?
+    if (!hedefMember.roles.cache.has(hedefRol.id)) {
+      return interaction.reply({ content: `❌ **${hedefMember.user.tag}** zaten <@&${hedefRol.id}> rolüne sahip değil!`, ephemeral: true });
+    }
+
+    try {
+      await hedefMember.roles.remove(hedefRol);
+      const embed = new EmbedBuilder()
+        .setTitle('🗑️ Rol Alındı')
+        .addFields(
+          { name: '👤 Kullanıcı', value: `<@${hedefMember.id}>`, inline: true },
+          { name: '🎭 Rol', value: `<@&${hedefRol.id}>`, inline: true },
+          { name: '👮 İşlemi Yapan', value: `<@${user.id}>`, inline: true },
+        )
+        .setColor(0xED4245)
+        .setTimestamp();
+      return interaction.reply({ embeds: [embed] });
+    } catch (err) {
+      return interaction.reply({ content: '❌ Rol alınırken bir hata oluştu.', ephemeral: true });
+    }
   }
 });
 
